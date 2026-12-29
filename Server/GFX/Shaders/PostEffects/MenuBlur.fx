@@ -21,6 +21,10 @@ float4 PS_MenuBlur(float4 Pos : OUT_POSITION, float2 uv : TEXCOORD0, float2 puv 
 	int taps = (int)clamp(BLUR_TAPS, 1.0, float(MAX_BLUR_TAPS));
 	float ftaps = float(taps);
 
+	float2 texel = float2(ddx(uv).x, ddy(uv).y);
+	float2 uvMin = texel * 0.5;
+	float2 uvMax = size * texel - texel * 0.5;
+
 	float4 c = Sample2DLod0(Diffuse, uv);
 	float total = 1.0;
 
@@ -32,7 +36,7 @@ float4 PS_MenuBlur(float4 Pos : OUT_POSITION, float2 uv : TEXCOORD0, float2 puv 
 		float2 offset = stepX * (cos(angle) * radius) + stepY * (sin(angle) * radius);
 		float weight = exp(-2.0 * fi);
 
-		c += Sample2DLod0(Diffuse, uv + offset) * weight;
+		c += Sample2DLod0(Diffuse, clamp(uv + offset, uvMin, uvMax)) * weight;
 		total += weight;
 	}
 

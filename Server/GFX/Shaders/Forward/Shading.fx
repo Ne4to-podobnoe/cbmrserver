@@ -16,7 +16,9 @@
 	#define SHADOW_TAPS 4
 #endif
 
-#if !defined(D3D11) || defined(LOW)
+#if defined(D3D11) && defined(LOW)
+	#define WALK_MAX 16
+#elif !defined(D3D11)
 	#define WALK_MAX 8
 #endif
 
@@ -58,6 +60,7 @@ struct Light
 	float invRange;
 	float type;
 	float shadow;
+	float specular;
 };
 
 inline Light ReadLight(int index)
@@ -75,6 +78,7 @@ inline Light ReadLight(int index)
 	l.direction = t2.xyz;
 	l.coneCos  = t3.x;
 	l.shadow   = t3.z;
+	l.specular = t2.w;
 	return l;
 }
 
@@ -406,7 +410,9 @@ inline LightOutput ShadeLight(Light light, float3 worldPos, float3 normal, float
         }
     }
 
-    return CalculatePBRLight(lightVec, light.color * attenuation * shadow, eyeVector, normal, diffuseColor, F0, roughness);
+    LightOutput output = CalculatePBRLight(lightVec, light.color * attenuation * shadow, eyeVector, normal, diffuseColor, F0, roughness);
+    output.specular *= light.specular;
+    return output;
 }
 
 inline LightOutput GetForwardLight(float3 worldPos, float3 normal, float3 geoNormal, float3 eyeVector, float3 diffuseColor, float3 F0, float roughness, float2 screenPx)

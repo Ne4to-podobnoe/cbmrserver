@@ -15,9 +15,11 @@ uniform float4x4 InvViewProj;
 uniform float4x4 PrevViewProj;
 uniform float Strength = 10.0f;
 uniform float Timestep;
+uniform float WeaponMask = 0.0f;
 
 DeclareSampler(ColorMap, 0, BLITZ_FILTER_LINEAR, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
 DeclareSampler(DepthMap, 1, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
+DeclareSampler(WeaponDepthMap, 2, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
 
 struct PS_INPUT
 { 
@@ -35,6 +37,12 @@ PS_INPUT VertexProcess(VS_INPUT input)
 
 float4 PS_MotionBlur(PS_INPUT input) : OUTPUT(0)
 {
+	float weaponDepth = Sample2DLod0(WeaponDepthMap, input.TexCoord).r;
+	if (WeaponMask > 0.5f && weaponDepth > 1e-7f && weaponDepth < 1.0f - 1e-7f)
+	{
+		return Sample2DLod0(ColorMap, input.TexCoord);
+	}
+
 	float3 worldPos = GetWorldPosition(input.TexCoord, Sample2DLod0(DepthMap, input.TexCoord).r, InvViewProj);
 
 	float4 currentPos = float4(input.TexCoord.x * 2.0f - 1.0f, -(input.TexCoord.y * 2.0f - 1.0f), 0.0f, 1.0f);

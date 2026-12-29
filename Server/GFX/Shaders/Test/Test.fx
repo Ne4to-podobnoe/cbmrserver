@@ -1,7 +1,8 @@
 #include "Tools.fx" // Took from GFX\Shaders\Forward
 
-DeclareSampler(ColorMap, 0, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
-DeclareSampler(DepthMap, 1, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
+DeclareSampler(ColorMap, 0, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1); // rgba8 unorm
+DeclareSampler(DepthMap, 1, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1); // hw depth, 32 bit
+DeclareSampler(NormalMap, 2, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1); // rgba8 unorm generated normals
 
 /* Every available semantics
 float4x4(MAT_VIEW)
@@ -63,11 +64,5 @@ technique Main
 	{
 		Vertex(VS_Test);
 		Pixel(PS_Test);
-		
-		#ifndef D3D11
-			ZWriteEnable = false;
-			ClipPlaneEnable = false;
-			Lighting = false;
-		#endif
 	}
 }

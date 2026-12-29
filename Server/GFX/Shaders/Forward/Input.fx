@@ -28,9 +28,9 @@ static const float4 EntityColor = float4(SRGBToLinear(cEntityColor.rgb), cEntity
 static const float3 FogColor = round(cFogColor * 255.0) / 255.0;
 static const float3 AmbientColor = SRGBToLinear(cAmbientColor);
 
-static float3 HSkyColor  = AmbientColor * float3(0.85, 1.00, 1.25) * 1.35;
-static float3 HMidColor    = AmbientColor * float3(1.00, 1.00, 1.00) * 0.85;
-static float3 HGroundColor = AmbientColor * float3(1.15, 0.95, 0.75) * 0.45;
+static float3 HSkyColor  = AmbientColor * float3(1.15, 1, 1);
+static float3 HMidColor    = AmbientColor * float3(1.00, 1.00, 1.00);
+static float3 HGroundColor = AmbientColor * float3(0.85, 1.00, 1.25);
 
 float3x2 TextureMatrix : MATRIX_TEXTURE0;
 
@@ -87,6 +87,7 @@ uniform float4 ProbeBoxExtent[PROBE_COUNT];
 uniform float4 ProbeBlends[PROBE_COUNT];
 
 uniform bool Reflections = true;
+uniform bool Premultiply = false;
 
 
 #ifdef TERRAIN
@@ -290,7 +291,7 @@ inline void GetMaterial(in VS_OUTPUT input, out float4 color, out float fogFacto
 		material.z = 1.0;
     #endif
 
-    #if defined(D3D11) && defined(MASKED)
+    #if defined(D3D11) && defined(MASKED) && !defined(VEGETATION)
         clip(diffuse.a - 0.5f);
     #endif
     
@@ -312,7 +313,7 @@ inline void GetMaterial(in VS_OUTPUT input, out float4 color, out float fogFacto
     float3 F0 = lerp(float3(0.04, 0.04, 0.04), diffuse.rgb, material.y);
 	
 	#ifndef FULLBRIGHT
-		float3 ambient = (HSkyColor * saturate(normal.y) + HGroundColor * saturate(-normal.y) + HMidColor * (1.0 - abs(normal.y))) * material.z;
+		float3 ambient = (HGroundColor * saturate(normal.y) + HSkyColor * saturate(-normal.y) + HMidColor * (1.0 - abs(normal.y))) * material.z;
     #else
         float3 ambient = float3(1, 1, 1) * material.z;
     #endif
@@ -390,7 +391,7 @@ inline void GetMaterial(in VS_OUTPUT input, out float4 color, out float fogFacto
         }
     #endif
 
-    color.rgb = color.rgb * color.a + additive;
+    color.rgb = Premultiply ? color.rgb * color.a + additive : (color.rgb + additive) * color.a;
 }
 
 float4 PS_Forward(VS_OUTPUT input) : OUTPUT(0)
@@ -404,6 +405,132 @@ float4 PS_Forward(VS_OUTPUT input) : OUTPUT(0)
 	return color;
 }
 
+#if defined(VEGETATION) && defined(MASKED)
+
+void PS_MaskedPrepass(VS_OUTPUT input)
+{
+	clip(Sample2D(DiffuseMap, input.TexCoords).a - 0.5f);
+}
+
+#ifdef D3D11
+BlendState NoColorWrite
+{
+	BlendEnable[0] = FALSE;
+	RenderTargetWriteMask[0] = 0;
+};
+
+BlendState ColorWrite
+{
+	BlendEnable[0] = FALSE;
+	RenderTargetWriteMask[0] = 0x0F;
+};
+
+DepthStencilState EqualDepth
+{
+	DepthEnable = TRUE;
+	DepthWriteMask = ZERO;
+	DepthFunc = EQUAL;
+};
+#endif
+
+technique Forward
+{
+	pass Prepass
+	{
+		Vertex(VS_Base);
+		Pixel(PS_MaskedPrepass);
+
+		#ifdef D3D11
+			SetBlendState(NoColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+		#else
+			ColorWriteEnable = 0;
+		#endif
+	}
+
+	pass Color
+	{
+		Vertex(VS_Base);
+		Pixel(PS_Forward);
+
+		#ifdef D3D11
+			SetBlendState(ColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+			SetDepthStencilState(EqualDepth, 0);
+		#else
+			ColorWriteEnable = 15;
+			ZWriteEnable = FALSE;
+			ZFunc = EQUAL;
+		#endif
+	}
+}
+
+technique Forward::Instanced
+{
+	pass Prepass
+	{
+		Vertex(VS_Instanced);
+		#ifndef D3D11
+		Pixel(PS_MaskedPrepass);
+		#endif
+
+		#ifdef D3D11
+			SetBlendState(NoColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+		#else
+			ColorWriteEnable = 0;
+		#endif
+	}
+
+	pass Color
+	{
+		Vertex(VS_Instanced);
+		#ifndef D3D11
+		Pixel(PS_Forward);
+		#endif
+
+		#ifdef D3D11
+			SetBlendState(ColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+			SetDepthStencilState(EqualDepth, 0);
+		#else
+			ColorWriteEnable = 15;
+			ZWriteEnable = FALSE;
+			ZFunc = EQUAL;
+		#endif
+	}
+}
+
+technique Forward::Skinned
+{
+	pass Prepass
+	{
+		Vertex(VS_Skinned);
+		#ifndef D3D11
+		Pixel(PS_MaskedPrepass);
+		#endif
+
+		#ifdef D3D11
+			SetBlendState(NoColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+		#else
+			ColorWriteEnable = 0;
+		#endif
+	}
+
+	pass Color
+	{
+		Vertex(VS_Skinned);
+		#ifndef D3D11
+		Pixel(PS_Forward);
+		#endif
+
+		#ifdef D3D11
+			SetBlendState(ColorWrite, float4(0, 0, 0, 0), 0xFFFFFFFF);
+			SetDepthStencilState(EqualDepth, 0);
+		#else
+			ColorWriteEnable = 15;
+			ZWriteEnable = FALSE;
+			ZFunc = EQUAL;
+		#endif
+	}
+}
+#else
 technique Forward
 {
 	pass Input
@@ -434,3 +561,4 @@ technique Forward::Skinned
 		#endif
 	}
 }
+#endif

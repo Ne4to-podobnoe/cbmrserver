@@ -37,12 +37,15 @@ DeclareSampler(DepthMap, 0, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLA
 
 #ifdef D3D11
 	Texture2DArray tShadowSpot : SHADOW_SPOT_ARRAY;
-	TextureCubeArray tShadowPoint : SHADOW_POINT_ARRAY;
 	uniform float ShadowSpotSlice : SHADOW_SPOT_SLICE = 0.0;
-	uniform float ShadowPointCube : SHADOW_POINT_CUBE = 0.0;
 
 	SamplerComparisonState ShadowMapCmpSpot = sampler_state { Filter = COMPARISON_MIN_MAG_LINEAR_MIP_POINT; AddressU = ShadowMapAddress; AddressV = ShadowMapAddress; AddressW = ShadowMapAddress; BorderColor = float4(1.0, 1.0, 1.0, 1.0); ComparisonFunc = LESS_EQUAL; };
-	SamplerComparisonState ShadowMapCmpPoint = sampler_state { Filter = COMPARISON_MIN_MAG_LINEAR_MIP_POINT; AddressU = Clamp; AddressV = Clamp; AddressW = Clamp; BorderColor = float4(1.0, 1.0, 1.0, 1.0); ComparisonFunc = LESS_EQUAL; };
+
+	#if !defined(FEATURE_LEVEL) || FEATURE_LEVEL >= 110
+		TextureCubeArray tShadowPoint : SHADOW_POINT_ARRAY;
+		uniform float ShadowPointCube : SHADOW_POINT_CUBE = 0.0;
+		SamplerComparisonState ShadowMapCmpPoint = sampler_state { Filter = COMPARISON_MIN_MAG_LINEAR_MIP_POINT; AddressU = Clamp; AddressV = Clamp; AddressW = Clamp; BorderColor = float4(1.0, 1.0, 1.0, 1.0); ComparisonFunc = LESS_EQUAL; };
+	#endif
 #endif
 
 struct PS_INPUT
@@ -65,7 +68,7 @@ PS_INPUT VertexProcess(VS_INPUT input)
 
 inline float GetShadowRay(float4 projCoord)
 {
-#ifdef D3D11
+#if defined(D3D11) && (!defined(FEATURE_LEVEL) || FEATURE_LEVEL >= 110)
 	projCoord.xyz /= projCoord.w;
 	return tShadowSpot.SampleCmpLevelZero(ShadowMapCmpSpot, float3(projCoord.xy, ShadowSpotSlice), projCoord.z);
 #else
@@ -75,7 +78,7 @@ inline float GetShadowRay(float4 projCoord)
 
 inline float GetPointShadowRay(float3 worldPos)
 {
-#ifdef D3D11
+#if defined(D3D11) && (!defined(FEATURE_LEVEL) || FEATURE_LEVEL >= 110)
 	float3 d = worldPos - LightPos.xyz;
 	float dist = length(d);
 	float3 ndir = d / max(dist, 1e-6);

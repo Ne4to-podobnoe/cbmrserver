@@ -2,9 +2,19 @@
 	"news": 
 	[
 		{
-			"image": "GFX/Menu/Screens/intro.png",
-			"text": "2.0 - Behind The Veil update!",
-			"url": "https://scpcbmr.42web.io/Behind%20The%20Veil.html"
+			"image": "GFX/Menu/News/bisecthosting.png",
+			"text": "Rent a server on Bisect Hosting!",
+			"url": "https://bisecthosting.com/UERM"
+		},
+		{
+			"image": "GFX/Menu/News/StructuralBreach.png",
+			"text": "2.1.6 - New Update.",
+			"url": "https://scpcbmr.42web.io/StructuralBreach/structuralbreach.html"
+		},
+		{
+			"image": "GFX/Menu/News/StructuralBreach.png",
+			"text": "2.1.5 - Structural Breach.",
+			"url": "https://scpcbmr.42web.io/StructuralBreach/structuralbreach.html"
 		},
 		{
 			"image": "GFX/Menu/Screens/173window.png",
@@ -12,9 +22,9 @@
 			"url": "https://scpcbmr.42web.io/RefractedReality/refractedreality.html"
 		},
 		{
-			"image": "GFX/Menu/News/StructuralBreach.png",
-			"text": "2.1.5 - Structural Breach.",
-			"url": "https://scpcbmr.42web.io/StructuralBreach/structuralbreach.html"
+			"image": "GFX/Menu/Screens/intro.png",
+			"text": "2.0 - Behind The Veil update!",
+			"url": "https://scpcbmr.42web.io/Behind%20The%20Veil.html"
 		}
 	]
 }

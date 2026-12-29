@@ -32,6 +32,7 @@ static const float2 SSAOSamples[NUM_SAMPLES] =
 
 DeclareSampler(ColorMap, 0, BLITZ_FILTER_LINEAR, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
 DeclareSampler(DepthMap, 1, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
+DeclareSampler(NormalMap, 2, BLITZ_FILTER_POINT, BLITZ_ADDR_CLAMP, BLITZ_ADDR_CLAMP, 0.0, 1);
 
 struct PS_INPUT
 { 
@@ -50,66 +51,6 @@ PS_INPUT VertexProcess(VS_INPUT input)
 inline float3 GetPosition(in float2 uv)
 {
 	return GetWorldPosition(uv, Sample2D(DepthMap, uv).r, InvViewProj);
-}
-
-inline float3 GetNormal(float2 uv)
-{
-    float2 TexelSize = 1.0 / ScreenSize;
-    float2 uvMin = TexelSize * 0.5;
-    float2 uvMax = 1.0 - uvMin;
-
-    float3 pC = GetPosition(uv);
-
-    float2 uvL = clamp(uv + float2(-TexelSize.x, 0), uvMin, uvMax);
-    float2 uvR = clamp(uv + float2( TexelSize.x, 0), uvMin, uvMax);
-    float2 uvD = clamp(uv + float2(0, -TexelSize.y), uvMin, uvMax);
-    float2 uvU = clamp(uv + float2(0,  TexelSize.y), uvMin, uvMax);
-
-    float sL = Sample2D(DepthMap, uvL).r;
-    float sR = Sample2D(DepthMap, uvR).r;
-    float sD = Sample2D(DepthMap, uvD).r;
-    float sU = Sample2D(DepthMap, uvU).r;
-
-    bool skyL = IsSkyDepth(sL) > 0.5;
-    bool skyR = IsSkyDepth(sR) > 0.5;
-    bool skyD = IsSkyDepth(sD) > 0.5;
-    bool skyU = IsSkyDepth(sU) > 0.5;
-
-    float3 pL = skyL ? pC : GetWorldPosition(uvL, sL, InvViewProj);
-    float3 pR = skyR ? pC : GetWorldPosition(uvR, sR, InvViewProj);
-    float3 pD = skyD ? pC : GetWorldPosition(uvD, sD, InvViewProj);
-    float3 pU = skyU ? pC : GetWorldPosition(uvU, sU, InvViewProj);
-
-    float dC = length(pC - CameraPosition);
-    float dL = length(pL - CameraPosition);
-    float dR = length(pR - CameraPosition);
-    float dD = length(pD - CameraPosition);
-    float dU = length(pU - CameraPosition);
-
-    float tol = 0.02 * dC + 0.05;
-    bool vL = !skyL && abs(dL - dC) <= tol;
-    bool vR = !skyR && abs(dR - dC) <= tol;
-    bool vD = !skyD && abs(dD - dC) <= tol;
-    bool vU = !skyU && abs(dU - dC) <= tol;
-
-    float3 dx;
-    if (vL && vR)      dx = (pR - pL) * 0.5;
-    else if (vL)       dx = pC - pL;
-    else if (vR)       dx = pR - pC;
-    else               dx = abs(dR - dC) < abs(dL - dC) ? pR - pC : pC - pL;
-
-    float3 dy;
-    if (vD && vU)      dy = (pU - pD) * 0.5;
-    else if (vU)       dy = pU - pC;
-    else if (vD)       dy = pC - pD;
-    else               dy = abs(dU - dC) < abs(dD - dC) ? pU - pC : pC - pD;
-
-    float3 n = cross(dx, dy);
-    float l = length(n);
-    if (l < 1e-10) return normalize(CameraPosition - pC);
-    n /= l;
-
-    return dot(n, CameraPosition - pC) < 0.0 ? -n : n;
 }
 
 inline float GetLength(float3 src, float3 dest)
@@ -136,7 +77,7 @@ float4 SSAOProcess(PS_INPUT input) : OUTPUT(0)
 	float len = GetLength(CameraPosition, position);
 	if(len > FarClipSqr) return 1.0;
 
-	float3 normal = GetNormal(input.TexCoord);
+	float3 normal = normalize(Sample2D(NormalMap, input.TexCoord).xyz * 2.0 - 1.0);
 	float noise = InterleavedGradientNoise(input.TexCoord * (ScreenSize / 8));
 	float2 randomNormal;
 	sincos(noise * 6.283185, randomNormal.y, randomNormal.x);
